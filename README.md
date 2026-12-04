@@ -87,6 +87,8 @@ first to refresh its inputs. Both figure notebooks write PNG and PDF files to
 `reports/figures/`. Each combines the corresponding score and alarm ablations
 into one figure; the TEP comparison notebook also combines detection and model
 complexity.
+The three figure-generating notebooks use Matplotlib's bundled Computer Modern
+Roman font as a close match to the paper's CM-Super text font.
 
 ## Tennessee Eastman Process dataset
 

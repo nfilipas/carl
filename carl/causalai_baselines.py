@@ -20,8 +20,7 @@ def _lagged_design(trajectory, features, child, max_lag):
     """Build a lagged linear-regression design without crossing run boundaries."""
     feature_values = trajectory[features]
     lagged_values = [
-        feature_values.shift(lag).to_numpy()[max_lag:]
-        for lag in range(1, max_lag + 1)
+        feature_values.shift(lag).to_numpy()[max_lag:] for lag in range(1, max_lag + 1)
     ]
     x = np.column_stack(lagged_values)
     x = np.column_stack((np.ones(len(x)), x))
@@ -42,9 +41,7 @@ def _fit_baseline(
     score_features = features if score_features is None else score_features
     if not score_features or not set(score_features).issubset(features):
         raise ValueError("Scored variables must be a non-empty subset of model variables.")
-    train_ids = runs.loc[
-        runs["split"].eq("train") & runs["fault_type"].eq("healthy"), "run_id"
-    ]
+    train_ids = runs.loc[runs["split"].eq("train") & runs["fault_type"].eq("healthy"), "run_id"]
     healthy_training = traces.loc[traces["run_id"].isin(train_ids)]
     if healthy_training.empty:
         raise ValueError("No healthy training trajectories are available.")
@@ -199,9 +196,9 @@ def _aligned_predictions(scores, max_window, window, consecutive_alarms, thresho
     aligned_rows = {}
     for run_id, trajectory in scores.groupby("run_id", sort=False):
         trajectory = trajectory.sort_values("time_step").copy()
-        trajectory["smoothed_score"] = trajectory["score"].rolling(
-            window=window, min_periods=window
-        ).mean()
+        trajectory["smoothed_score"] = (
+            trajectory["score"].rolling(window=window, min_periods=window).mean()
+        )
         trajectory = trajectory.iloc[max_window - 1 :].copy()
         trajectory["alarm"] = (
             trajectory["smoothed_score"]
@@ -264,7 +261,9 @@ def _evaluate(scores, run_manifest, max_window, window, consecutive_alarms, thre
                 "fault_start_step": manifest["fault_start_step"],
                 "fault_detected": run_detected,
                 "detection_delay_samples": delay,
-                "false_alarm": bool(alarms.any()) if manifest["fault_type"] == "healthy" else False,
+                "false_alarm": bool(alarms.any())
+                if manifest["fault_type"] == "healthy"
+                else False,
             }
         )
 
@@ -294,13 +293,13 @@ def _select_alarm_settings(validation_scores, validation_manifest):
         calibration_scores = []
         for run_id, trajectory in validation_scores.groupby("run_id", sort=False):
             onset = int(validation_manifest.loc[run_id, "fault_start_step"])
-            smoothed = trajectory.sort_values("time_step")["score"].rolling(
-                window=window, min_periods=window
-            ).mean()
+            smoothed = (
+                trajectory.sort_values("time_step")["score"]
+                .rolling(window=window, min_periods=window)
+                .mean()
+            )
             smoothed = smoothed.iloc[MAX_WINDOW - 1 :]
-            steps = trajectory.sort_values("time_step")["time_step"].to_numpy()[
-                MAX_WINDOW - 1 :
-            ]
+            steps = trajectory.sort_values("time_step")["time_step"].to_numpy()[MAX_WINDOW - 1 :]
             pre_fault_scores = smoothed.to_numpy()[steps < onset]
             calibration_scores.extend(pre_fault_scores[np.isfinite(pre_fault_scores)])
         if not calibration_scores:
@@ -308,9 +307,7 @@ def _select_alarm_settings(validation_scores, validation_manifest):
         threshold = float(np.max(calibration_scores))
         thresholds.append({"Window Size": window, "Threshold": threshold})
 
-        for consecutive_alarms in range(
-            MIN_CONSECUTIVE_ALARMS, MAX_CONSECUTIVE_ALARMS + 1
-        ):
+        for consecutive_alarms in range(MIN_CONSECUTIVE_ALARMS, MAX_CONSECUTIVE_ALARMS + 1):
             metrics, _, _ = _evaluate(
                 validation_scores,
                 validation_manifest,
@@ -330,14 +327,12 @@ def _select_alarm_settings(validation_scores, validation_manifest):
 
     grid = pd.DataFrame(grid_rows)
     best_f1 = grid["Trajectory-Phase F1"].max()
-    best_candidates = grid.loc[
-        grid["Trajectory-Phase F1"].eq(best_f1)
-    ].dropna(subset=["Median Anomaly Detection Delay"])
+    best_candidates = grid.loc[grid["Trajectory-Phase F1"].eq(best_f1)].dropna(
+        subset=["Median Anomaly Detection Delay"]
+    )
     if best_candidates.empty:
         raise ValueError("No validation configuration has a finite detection delay.")
-    best = best_candidates.loc[
-        best_candidates["Median Anomaly Detection Delay"].idxmin()
-    ]
+    best = best_candidates.loc[best_candidates["Median Anomaly Detection Delay"].idxmin()]
     thresholds = pd.DataFrame(thresholds)
     return grid, thresholds, best
 
@@ -350,18 +345,13 @@ def run_baseline_comparison(method, project_root):
     data_path = project_root / "data" / "interim" / "causalAIProcess" / "traces_scaled.parquet"
     runs_path = project_root / "data" / "processed" / "causalAIProcess" / "runs.csv"
     lag_path = (
-        project_root
-        / "models"
-        / "causalAIProcess"
-        / "max_lag_selection"
-        / "selected_max_lag.csv"
+        project_root / "models" / "causalAIProcess" / "max_lag_selection" / "selected_max_lag.csv"
     )
     required = (data_path, runs_path, lag_path)
     missing = [path for path in required if not path.is_file()]
     if missing:
         raise FileNotFoundError(
-            "Run notebooks 0.2 and 1.0 first. Missing: "
-            + ", ".join(str(path) for path in missing)
+            "Run notebooks 0.2 and 1.0 first. Missing: " + ", ".join(str(path) for path in missing)
         )
 
     traces = pd.read_parquet(data_path)
@@ -379,7 +369,9 @@ def run_baseline_comparison(method, project_root):
         raise ValueError("All trajectories must have equal length for baseline evaluation.")
 
     run_manifest = runs.set_index("run_id")
-    model_dir = project_root / "models" / "causalAIProcess" / f"anomaly_detection_baseline_{method}"
+    model_dir = (
+        project_root / "models" / "causalAIProcess" / f"anomaly_detection_baseline_{method}"
+    )
     results_dir = project_root / "reports" / "results" / "causalAIProcess"
     results_dir.mkdir(parents=True, exist_ok=True)
 
@@ -523,18 +515,14 @@ def run_baseline_comparison(method, project_root):
         "Faulty Test Sample F1": faulty_metrics["Sample F1"],
         "Faulty Test Trajectory-Phase F1": faulty_metrics["Trajectory-Phase F1"],
         "Faulty Test Trajectory-Phase TPR": faulty_metrics["Trajectory-Phase TPR"],
-        "Faulty Test Median Detection Delay": faulty_metrics[
-            "Median Anomaly Detection Delay"
-        ],
+        "Faulty Test Median Detection Delay": faulty_metrics["Median Anomaly Detection Delay"],
         "Healthy Test Sample FPR": healthy_metrics["Sample FPR"],
         "Healthy Test Trajectory-Phase FPR": healthy_metrics["Trajectory-Phase FPR"],
     }
     if comparison_path.is_file():
         previous = pd.read_csv(comparison_path)
         previous = previous.loc[previous["Baseline"].ne(method)]
-        comparison = pd.concat(
-            [previous, pd.DataFrame([comparison_row])], ignore_index=True
-        )
+        comparison = pd.concat([previous, pd.DataFrame([comparison_row])], ignore_index=True)
     else:
         comparison = pd.DataFrame([comparison_row])
     comparison = comparison.sort_values("Baseline")
@@ -560,26 +548,19 @@ def run_ablation_comparison(ablation, project_root):
         "plain_residuals": ("full_var", "plain"),
     }
     if ablation not in ablation_config:
-        raise ValueError(
-            f"ablation must be one of {tuple(ablation_config)}, not {ablation!r}."
-        )
+        raise ValueError(f"ablation must be one of {tuple(ablation_config)}, not {ablation!r}.")
     method, score_mode = ablation_config[ablation]
     project_root = Path(project_root)
     data_path = project_root / "data" / "interim" / "causalAIProcess" / "traces_scaled.parquet"
     runs_path = project_root / "data" / "processed" / "causalAIProcess" / "runs.csv"
     lag_path = (
-        project_root
-        / "models"
-        / "causalAIProcess"
-        / "max_lag_selection"
-        / "selected_max_lag.csv"
+        project_root / "models" / "causalAIProcess" / "max_lag_selection" / "selected_max_lag.csv"
     )
     required = (data_path, runs_path, lag_path)
     missing = [path for path in required if not path.is_file()]
     if missing:
         raise FileNotFoundError(
-            "Run notebooks 0.2 and 1.0 first. Missing: "
-            + ", ".join(str(path) for path in missing)
+            "Run notebooks 0.2 and 1.0 first. Missing: " + ", ".join(str(path) for path in missing)
         )
 
     traces = pd.read_parquet(data_path)
@@ -600,10 +581,7 @@ def run_ablation_comparison(ablation, project_root):
     consecutive_alarms = 5
     run_manifest = runs.set_index("run_id")
     model_dir = (
-        project_root
-        / "models"
-        / "causalAIProcess"
-        / f"anomaly_detection_ablation_{ablation}"
+        project_root / "models" / "causalAIProcess" / f"anomaly_detection_ablation_{ablation}"
     )
     results_dir = project_root / "reports" / "results" / "causalAIProcess"
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -645,16 +623,16 @@ def run_ablation_comparison(ablation, project_root):
     calibration_scores = []
     for run_id, trajectory in validation_scores.groupby("run_id", sort=False):
         trajectory = trajectory.sort_values("time_step")
-        smoothed = trajectory["score"].rolling(
-            window=window, min_periods=window
-        ).mean()
+        smoothed = trajectory["score"].rolling(window=window, min_periods=window).mean()
         pre_fault = trajectory["time_step"].to_numpy() < int(
             run_manifest.loc[run_id, "fault_start_step"]
         )
         values = smoothed.to_numpy()[pre_fault]
         calibration_scores.extend(values[np.isfinite(values)])
     if not calibration_scores:
-        raise ValueError("No healthy-phase validation scores are available for threshold selection.")
+        raise ValueError(
+            "No healthy-phase validation scores are available for threshold selection."
+        )
     threshold = float(np.max(calibration_scores))
     validation_metrics, validation_by_run, _ = _evaluate(
         validation_scores,
@@ -758,22 +736,16 @@ def run_ablation_comparison(ablation, project_root):
 
     prefix = results_dir / f"anomaly_detection_ablation_{ablation}"
     selected_settings.to_csv(f"{prefix}_selected_settings.csv", index=False)
-    pd.DataFrame([validation_metrics]).to_csv(
-        f"{prefix}_validation_metrics.csv", index=False
-    )
+    pd.DataFrame([validation_metrics]).to_csv(f"{prefix}_validation_metrics.csv", index=False)
     validation_by_run.to_csv(f"{prefix}_validation_by_run.csv", index=False)
     validation_scores.to_parquet(f"{prefix}_validation_scores.parquet", index=False)
     faulty_scores.to_parquet(f"{prefix}_faulty_test_scores.parquet", index=False)
     faulty_by_run.to_csv(f"{prefix}_faulty_test_by_run.csv", index=False)
-    pd.DataFrame([faulty_metrics]).to_csv(
-        f"{prefix}_faulty_test_metrics.csv", index=False
-    )
+    pd.DataFrame([faulty_metrics]).to_csv(f"{prefix}_faulty_test_metrics.csv", index=False)
     faulty_by_type.to_csv(f"{prefix}_faulty_test_by_type.csv", index=False)
     healthy_scores.to_parquet(f"{prefix}_healthy_test_scores.parquet", index=False)
     healthy_by_run.to_csv(f"{prefix}_healthy_test_by_run.csv", index=False)
-    pd.DataFrame([healthy_metrics]).to_csv(
-        f"{prefix}_healthy_test_metrics.csv", index=False
-    )
+    pd.DataFrame([healthy_metrics]).to_csv(f"{prefix}_healthy_test_metrics.csv", index=False)
 
     comparison_path = results_dir / "anomaly_detection_ablation_comparison.csv"
     comparison_row = {
@@ -784,26 +756,16 @@ def run_ablation_comparison(ablation, project_root):
         "Consecutive Alarms": consecutive_alarms,
         "Threshold": threshold,
         "Faulty Test Sample F1": faulty_metrics["Sample F1"],
-        "Faulty Test Trajectory-Phase F1": faulty_metrics[
-            "Trajectory-Phase F1"
-        ],
-        "Faulty Test Trajectory-Phase TPR": faulty_metrics[
-            "Trajectory-Phase TPR"
-        ],
-        "Faulty Test Median Detection Delay": faulty_metrics[
-            "Median Anomaly Detection Delay"
-        ],
+        "Faulty Test Trajectory-Phase F1": faulty_metrics["Trajectory-Phase F1"],
+        "Faulty Test Trajectory-Phase TPR": faulty_metrics["Trajectory-Phase TPR"],
+        "Faulty Test Median Detection Delay": faulty_metrics["Median Anomaly Detection Delay"],
         "Healthy Test Sample FPR": healthy_metrics["Sample FPR"],
-        "Healthy Test Trajectory-Phase FPR": healthy_metrics[
-            "Trajectory-Phase FPR"
-        ],
+        "Healthy Test Trajectory-Phase FPR": healthy_metrics["Trajectory-Phase FPR"],
     }
     if comparison_path.is_file():
         comparison = pd.read_csv(comparison_path)
         comparison = comparison.loc[comparison["Ablation"].ne(ablation)]
-        comparison = pd.concat(
-            [comparison, pd.DataFrame([comparison_row])], ignore_index=True
-        )
+        comparison = pd.concat([comparison, pd.DataFrame([comparison_row])], ignore_index=True)
     else:
         comparison = pd.DataFrame([comparison_row])
     comparison = comparison.sort_values("Ablation")
@@ -849,11 +811,7 @@ def run_alarm_ablation(ablation, project_root):
     if len(settings) != 1:
         raise ValueError(f"Expected one full-variable baseline settings row, got {len(settings)}.")
     baseline_settings = settings.iloc[0]
-    window = (
-        1
-        if configurations[ablation] == "raw"
-        else int(baseline_settings["Window Size"])
-    )
+    window = 1 if configurations[ablation] == "raw" else int(baseline_settings["Window Size"])
     consecutive_alarms = 1
     threshold = float(baseline_settings["Threshold"])
     max_window = window
@@ -919,20 +877,12 @@ def run_alarm_ablation(ablation, project_root):
     )
     prefix = results_dir / f"alarm_ablation_{ablation}"
     pd.DataFrame([settings_row]).to_csv(f"{prefix}_settings.csv", index=False)
-    pd.DataFrame([faulty_metrics]).to_csv(
-        f"{prefix}_faulty_test_metrics.csv", index=False
-    )
+    pd.DataFrame([faulty_metrics]).to_csv(f"{prefix}_faulty_test_metrics.csv", index=False)
     faulty_by_run.to_csv(f"{prefix}_faulty_test_by_run.csv", index=False)
-    faulty_scores_with_alarms.to_parquet(
-        f"{prefix}_faulty_test_scores.parquet", index=False
-    )
-    pd.DataFrame([healthy_metrics]).to_csv(
-        f"{prefix}_healthy_test_metrics.csv", index=False
-    )
+    faulty_scores_with_alarms.to_parquet(f"{prefix}_faulty_test_scores.parquet", index=False)
+    pd.DataFrame([healthy_metrics]).to_csv(f"{prefix}_healthy_test_metrics.csv", index=False)
     healthy_by_run.to_csv(f"{prefix}_healthy_test_by_run.csv", index=False)
-    healthy_scores_with_alarms.to_parquet(
-        f"{prefix}_healthy_test_scores.parquet", index=False
-    )
+    healthy_scores_with_alarms.to_parquet(f"{prefix}_healthy_test_scores.parquet", index=False)
 
     comparison_path = results_dir / "alarm_ablation_comparison.csv"
     comparison_row = {
@@ -941,28 +891,16 @@ def run_alarm_ablation(ablation, project_root):
         "Consecutive Alarms": consecutive_alarms,
         "Threshold": threshold,
         "Faulty Test Sample F1": faulty_metrics["Sample F1"],
-        "Faulty Test Trajectory-Phase F1": faulty_metrics[
-            "Trajectory-Phase F1"
-        ],
-        "Faulty Test Trajectory-Phase TPR": faulty_metrics[
-            "Trajectory-Phase TPR"
-        ],
-        "Faulty Test Median Detection Delay": faulty_metrics[
-            "Median Anomaly Detection Delay"
-        ],
+        "Faulty Test Trajectory-Phase F1": faulty_metrics["Trajectory-Phase F1"],
+        "Faulty Test Trajectory-Phase TPR": faulty_metrics["Trajectory-Phase TPR"],
+        "Faulty Test Median Detection Delay": faulty_metrics["Median Anomaly Detection Delay"],
         "Healthy Test Sample FPR": healthy_metrics["Sample FPR"],
-        "Healthy Test Trajectory-Phase FPR": healthy_metrics[
-            "Trajectory-Phase FPR"
-        ],
+        "Healthy Test Trajectory-Phase FPR": healthy_metrics["Trajectory-Phase FPR"],
     }
     if comparison_path.is_file():
         comparison = pd.read_csv(comparison_path)
-        comparison = comparison.loc[
-            comparison["Alarm Ablation"].ne(ablation)
-        ]
-        comparison = pd.concat(
-            [comparison, pd.DataFrame([comparison_row])], ignore_index=True
-        )
+        comparison = comparison.loc[comparison["Alarm Ablation"].ne(ablation)]
+        comparison = pd.concat([comparison, pd.DataFrame([comparison_row])], ignore_index=True)
     else:
         comparison = pd.DataFrame([comparison_row])
     comparison = comparison.sort_values("Alarm Ablation")

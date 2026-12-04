@@ -8,6 +8,7 @@ version = "0.0.1"
 description = "Causally informed anomaly detection and model-based recovery on TEP and a synthetic process benchmark."
 authors = [
   { name = "Niccolò Filipas" },
+  { name = "Matej Vuković" },
   { name = "Belgin Mutlu" },
   { name = "Roman Kern" },
 ]

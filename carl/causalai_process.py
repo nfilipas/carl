@@ -20,9 +20,7 @@ MANIPULATED_NAMES = (
     "feed_concentration",
     "coolant_flow",
 )
-ENDOGENOUS_NAMES = tuple(
-    name for name in VARIABLE_NAMES if name not in MANIPULATED_NAMES
-)
+ENDOGENOUS_NAMES = tuple(name for name in VARIABLE_NAMES if name not in MANIPULATED_NAMES)
 FAULTS = {
     "hydraulic_coupling_shift": {
         "profile": {
@@ -385,13 +383,9 @@ def _generate_run(
     trace = pd.DataFrame(latent_data, columns=sem)
     for name in sem:
         if name in {"feed_concentration", "reactor_concentration"}:
-            trace[name] = PHYSICAL_OFFSETS[name] * np.exp(
-                PHYSICAL_SCALES[name] * trace[name]
-            )
+            trace[name] = PHYSICAL_OFFSETS[name] * np.exp(PHYSICAL_SCALES[name] * trace[name])
         elif name == "product_quality":
-            baseline_logit = np.log(
-                PHYSICAL_OFFSETS[name] / (1 - PHYSICAL_OFFSETS[name])
-            )
+            baseline_logit = np.log(PHYSICAL_OFFSETS[name] / (1 - PHYSICAL_OFFSETS[name]))
             logit = baseline_logit + PHYSICAL_SCALES[name] * trace[name]
             trace[name] = 1 / (1 + np.exp(-logit))
         else:
